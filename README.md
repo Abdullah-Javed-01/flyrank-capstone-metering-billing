@@ -1,12 +1,10 @@
-﻿# FlyRank Capstone — Usage Metering & Billing Engine
+# FlyRank Capstone — Usage Metering & Billing Engine
 
 Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 0 — Design.
-
-No application code has been implemented yet.
+Stage 1 — Application + PostgreSQL foundation complete.
 
 ## Goal
 
@@ -37,3 +35,33 @@ The detailed Stage 0 design is documented in `DESIGN.md`.
 Stage 0 contains design and repository setup only.
 
 The API, database migrations, Docker stack, seed command, billing logic, background job, and Stripe-compatible flow will be implemented in later stages.
+
+
+## Local Run
+
+Start PostgreSQL and the FastAPI service:
+
+```bash
+docker compose up --build -d
+```
+
+The API container automatically applies Alembic migrations before starting Uvicorn.
+
+Seed deterministic Free and Pro demo tenants:
+
+```bash
+docker compose exec api python -m scripts.seed
+```
+
+Demo tenants:
+
+- Free: `11111111-1111-1111-1111-111111111111`
+- Pro: `22222222-2222-2222-2222-222222222222`
+
+Health check:
+
+```text
+GET http://localhost:8000/health
+```
+
+The seed command is idempotent and can be run repeatedly without duplicating plans, tenants, or subscriptions.

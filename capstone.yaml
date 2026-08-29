@@ -1,6 +1,7 @@
-﻿run: "TBD_STAGE_0"
-seed: "TBD_STAGE_0"
-test: "TBD_STAGE_0"
+﻿run: "docker compose up --build -d"
+seed: "docker compose exec api python -m scripts.seed"
+test: "TBD"
+
 base_url: "http://localhost:8000"
 
 endpoints:

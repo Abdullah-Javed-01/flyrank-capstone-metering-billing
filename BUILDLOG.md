@@ -26,3 +26,27 @@ I chose:
 The design was kept intentionally smaller than a production billing platform. Invoicing, proration, overage billing, and live payment processing were explicitly excluded from the core.
 
 No application code was generated or implemented during Stage 0.
+
+## 2026-08-29 — Stage 1: Application + PostgreSQL Foundation
+
+Implemented the application and persistence foundation for the Usage Metering & Billing Engine.
+
+Completed:
+
+- FastAPI application scaffold and health endpoint
+- environment-based settings
+- SQLAlchemy database/session layer
+- tenant, plan, subscription, usage event, and webhook event models
+- PostgreSQL 17 Docker service with persistent volume
+- Alembic migration workflow
+- tenant-scoped idempotency uniqueness constraint
+- usage-event validation constraints and tenant/time index
+- deterministic Free and Pro seed data
+- stable demo tenant IDs for later acceptance probes
+- automatic migration execution during Docker API startup
+- clean-volume reconstruction test
+- machine-usable run and seed commands in `capstone.yaml`
+
+Verification included migration upgrade/downgrade/re-upgrade, `alembic check`, real PostgreSQL constraint inspection, repeated idempotent seed execution, and a fresh-volume startup.
+
+AI assistance was used for implementation planning, code review, command generation, and verification guidance. Runtime outputs were executed and checked locally before this stage was marked complete.
