@@ -1,10 +1,10 @@
-# FlyRank Capstone â€” Usage Metering & Billing Engine
+# FlyRank Capstone — Usage Metering & Billing Engine
 
 Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 1 â€” Application + PostgreSQL foundation complete.
+Stage 1 — Application + PostgreSQL foundation complete.
 
 ## Goal
 
