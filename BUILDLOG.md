@@ -50,3 +50,28 @@ Completed:
 Verification included migration upgrade/downgrade/re-upgrade, `alembic check`, real PostgreSQL constraint inspection, repeated idempotent seed execution, and a fresh-volume startup.
 
 AI assistance was used for implementation planning, code review, command generation, and verification guidance. Runtime outputs were executed and checked locally before this stage was marked complete.
+
+## 2026-08-29 - Stage 2: Idempotent Usage Metering
+
+Implemented the core billable endpoint and retry-safe usage persistence.
+
+Completed:
+
+- `POST /generate`
+- tenant identification through `X-Tenant-ID`
+- idempotency through `Idempotency-Key`
+- validated `api_call` and `ai_tokens` request schemas
+- deterministic SHA-256 request fingerprints
+- stored response replay for duplicate requests
+- 409 conflict when an idempotency key is reused with a different body
+- PostgreSQL-backed usage events
+- tenant-scoped idempotency lookup
+- database unique constraint as the final concurrency safeguard
+- `IntegrityError` recovery for concurrent duplicate inserts
+- API call quantity metering
+- separate AI token field persistence
+- tenant isolation verification
+
+Runtime verification proved that identical retries return identical responses and create exactly one database row. Conflicting retries return 409 without changing the stored usage event. The same key can safely be used by separate tenants.
+
+AI assistance was used for implementation planning, code review, command generation, and verification guidance. All runtime probes were executed locally against the real Docker/PostgreSQL stack.
