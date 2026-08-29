@@ -1,10 +1,10 @@
-# FlyRank Capstone — Usage Metering & Billing Engine
+# FlyRank Capstone â€” Usage Metering & Billing Engine
 
 Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 1 — Application + PostgreSQL foundation complete.
+Stage 1 â€” Application + PostgreSQL foundation complete.
 
 ## Goal
 
@@ -32,9 +32,7 @@ The detailed Stage 0 design is documented in `DESIGN.md`.
 
 ## Current Limitations
 
-Stage 0 contains design and repository setup only.
-
-The API, database migrations, Docker stack, seed command, billing logic, background job, and Stripe-compatible flow will be implemented in later stages.
+Stage 1 provides the FastAPI foundation, PostgreSQL persistence, Docker stack, Alembic migrations, and deterministic seed data.`r`n`r`nUsage metering, quota enforcement, billing logic, background jobs, and the Stripe-compatible subscription flow are implemented in later stages.
 
 
 ## Local Run
