@@ -32,7 +32,9 @@ The detailed Stage 0 design is documented in `DESIGN.md`.
 
 ## Current Limitations
 
-Stage 1 provides the FastAPI foundation, PostgreSQL persistence, Docker stack, Alembic migrations, and deterministic seed data.`r`n`r`nUsage metering, quota enforcement, billing logic, background jobs, and the Stripe-compatible subscription flow are implemented in later stages.
+Stage 1 provides the FastAPI foundation, PostgreSQL persistence, Docker stack, Alembic migrations, and deterministic seed data.
+
+Usage metering, quota enforcement, billing logic, background jobs, and the Stripe-compatible subscription flow are implemented in later stages.
 
 
 ## Local Run
