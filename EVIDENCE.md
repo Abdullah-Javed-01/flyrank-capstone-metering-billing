@@ -691,3 +691,287 @@ After the deliberately failed background job:
 - current monthly cost remained 2,000 micro-units
 
 The background job therefore does not mutate or replace the authoritative usage-metering state.
+
+## Final Evaluator Acceptance Probes - 2026-08-30
+
+These probes were executed after deleting the existing Docker PostgreSQL volume and booting the project from a clean state using the documented `capstone.yaml` run and seed commands.
+
+### Fresh-stack boot proof
+
+Executed:
+
+`docker compose down -v`
+
+Then:
+
+`docker compose up --build -d`
+
+Observed:
+
+- PostgreSQL container: healthy
+- FastAPI container: healthy
+- background worker: running
+- Alembic current revision: `6e7a9c2d4f10 (head)`
+- `alembic check`: `No new upgrade operations detected.`
+- seed command completed successfully
+- `GET /health`: HTTP 200 with `{"status":"ok"}`
+
+This proves the documented run + seed path works from an empty database.
+
+### Probe 1 - Retry-safe idempotent metering
+
+Free tenant:
+
+`11111111-1111-1111-1111-111111111111`
+
+The same `POST /generate` API-call request was sent twice with:
+
+`Idempotency-Key: probe1-idempotency-001`
+
+Both requests returned HTTP 200.
+
+Both responses were byte-for-byte identical.
+
+Both returned the same usage event:
+
+`9cb05407-851c-45ae-8dbd-1c81fda62469`
+
+Checks:
+
+`EXACT BODY MATCH: True`
+
+`SAME EVENT: True`
+
+PostgreSQL count for the tenant + idempotency key:
+
+`1`
+
+`GET /usage` afterward reported:
+
+- API calls: 1
+- AI tokens: 0
+- cost: 100 micro-units
+
+Therefore a retried billable action is recorded exactly once and the retry mirrors the original response.
+
+### Probe 2 - Exact quota boundary
+
+The Free tenant had a monthly AI-token quota of:
+
+`100000`
+
+A request for exactly 100,000 fresh input tokens returned HTTP 200.
+
+`GET /usage` then reported:
+
+- AI tokens used: 100000
+- AI tokens remaining: 0
+- API calls used: 1
+- cost: 200100 micro-units
+
+A new request for one additional AI token using:
+
+`Idempotency-Key: probe2-over-001`
+
+returned:
+
+`429 Too Many Requests`
+
+PostgreSQL count for the rejected idempotency key:
+
+`0`
+
+Final PostgreSQL AI-token total:
+
+`100000`
+
+Final `GET /usage` remained exactly:
+
+- API calls: 1
+- AI tokens: 100000
+- AI tokens remaining: 0
+- cost: 200100 micro-units
+
+Therefore a request that reaches the documented quota boundary is allowed, the next request is rejected, and rejected usage is not persisted.
+
+### Probe 3 - Checkout + verified subscription upgrade
+
+`POST /billing/checkout` for the Free tenant returned HTTP 200 with:
+
+- object: `checkout.session`
+- mode: `subscription`
+- provider mode: `mock`
+- target plan: `pro`
+- price ID: `price_flyrank_pro_mock`
+
+Immediately after checkout creation, `GET /usage` still reported:
+
+- plan: `free`
+- API-call limit: 1000
+- AI-token limit: 100000
+
+Therefore the client-side checkout action itself did not mutate billing truth.
+
+A correctly signed `checkout.session.completed` event was then submitted:
+
+`evt_probe3_checkout_001`
+
+Webhook result:
+
+- HTTP 200
+- duplicate: false
+- ignored: false
+
+After the verified webhook, `GET /usage` reported:
+
+- plan: `pro`
+- subscription status: `active`
+- API-call limit: 10000
+- AI-token limit: 1000000
+- API calls used: 1
+- AI tokens used: 100000
+- API calls remaining: 9999
+- AI tokens remaining: 900000
+- cost: 200100 micro-units
+
+PostgreSQL subscription proof:
+
+`pro|active|cus_probe3_001|sub_probe3_001`
+
+Stored webhook-event count:
+
+`1`
+
+Therefore verified payment-provider state, not the checkout request itself, changes the tenant plan and the quota service immediately uses the new limits.
+
+### Probe 4 - Forged webhook + replay safety
+
+A new `checkout.session.completed` event:
+
+`evt_probe4_forged_001`
+
+was sent with an invalid signature.
+
+Result:
+
+`400 Bad Request`
+
+PostgreSQL stored-event count for the forged event:
+
+`0`
+
+Subscription remained:
+
+`pro|active|cus_probe3_001|sub_probe3_001`
+
+Therefore signature verification occurs before database mutation.
+
+The valid Probe 3 event:
+
+`evt_probe3_checkout_001`
+
+was then replayed with a fresh valid signature.
+
+Response:
+
+- HTTP 200
+- duplicate: true
+- ignored: false
+
+PostgreSQL still contained exactly:
+
+`1`
+
+row for that event ID.
+
+Subscription remained:
+
+`pro|active|cus_probe3_001|sub_probe3_001`
+
+Usage remained:
+
+- API calls: 1
+- AI tokens: 100000
+- cost: 200100 micro-units
+
+Therefore a valid event replay is processed exactly once.
+
+### Probe 5 - Exact pricing rules
+
+The untouched seeded Pro tenant started with zero usage and zero cost.
+
+Five deterministic usage events were recorded:
+
+`probe5-api-001`
+
+`api_call|1|0|0|0|0|100`
+
+`probe5-input-001`
+
+`ai_tokens|100|100|0|0|0|200`
+
+`probe5-cached-001`
+
+`ai_tokens|100|0|100|0|0|100`
+
+`probe5-output-001`
+
+`ai_tokens|100|0|0|100|0|800`
+
+`probe5-reasoning-001`
+
+`ai_tokens|100|0|0|0|100|800`
+
+The rules therefore produced:
+
+- 1 API call × 100 = 100
+- 100 fresh input × 2 = 200
+- 100 cached input × 1 = 100
+- 100 output × 8 = 800
+- 100 reasoning × output rate 8 = 800
+
+PostgreSQL exact aggregate:
+
+`5|401|2000`
+
+`GET /usage` independently reported:
+
+- API calls: 1
+- AI tokens: 400
+- API calls remaining: 9999
+- AI tokens remaining: 999600
+- cost: 2000 micro-units
+
+Therefore cached input is priced below fresh input, reasoning uses the output-token rate, and the API rollup exactly matches persisted integer costs.
+
+## Final Requirements Self-Check
+
+The final implementation satisfies the capstone contract with runtime proof:
+
+- Idempotent metering: proved by Probe 1 and the database uniqueness constraint.
+- Exact quota enforcement: proved by Probe 2.
+- Correct 429 quota response: proved by Probe 2.
+- Monthly usage and cost rollup: proved by Probes 2 and 5.
+- Cached-input pricing: proved by Probe 5.
+- Reasoning-token pricing as output: proved by Probe 5.
+- Pricing constants pinned in configuration: proved by Stage 5 implementation and Probe 5.
+- Checkout flow: proved by Probe 3.
+- Verified webhook subscription synchronization: proved by Probe 3.
+- Forged-webhook rejection: proved by Probe 4.
+- Webhook replay deduplication: proved by Probe 4.
+- PostgreSQL persistence and migrations: proved by the clean-stack migration run.
+- Tenant isolation: tenant-scoped APIs and persistence were implemented throughout the metering, usage, subscription, and background-job layers.
+- README architecture, run instructions, seed instructions, and limitations: present.
+- Required submission-pack files: present.
+
+Shared capstone requirements:
+
+- Layered architecture: HTTP routes, services, repositories, schemas/models are separated.
+- Boundary validation: malformed and invalid requests return clean 4xx responses.
+- Background job: Stage 6 proves slow work runs in a separate worker with bounded retries and an explicit terminal failure alert.
+- Real persistence: PostgreSQL schema is managed through Alembic migrations with indexes and tenant-scoped rows.
+- Idempotency: usage requests and Stripe webhook events both have retry-safe deduplication.
+- Secrets: runtime configuration uses environment settings; `.env` is ignored and `.env.example` contains safe placeholders.
+- AI-call cost guard: not applicable to this core because no external AI model is called; simulated token counts are the billable product usage being metered.
+
+No stretch goals were added. The implementation intentionally stays within the required core scope.

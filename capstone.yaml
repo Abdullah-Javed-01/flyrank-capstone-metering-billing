@@ -1,6 +1,5 @@
 ﻿run: "docker compose up --build -d"
 seed: "docker compose exec api python -m scripts.seed"
-test: "TBD"
 
 base_url: "http://localhost:8000"
 
@@ -10,3 +9,5 @@ endpoints:
   - "GET /usage"
   - "POST /billing/checkout"
   - "POST /webhooks/stripe"
+  - "POST /jobs/usage-audit"
+  - "GET /jobs/usage-audit/{job_id}"

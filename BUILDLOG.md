@@ -1,4 +1,4 @@
-﻿# Build Log
+# Build Log
 
 ## 2026-08-28 — Stage 0: Design and Repository Setup
 
@@ -229,3 +229,39 @@ Successful PostgreSQL proof:
 Normal `/health` and `/usage` behavior remained correct after the failing background job.
 
 AI assistance was used for architecture planning, implementation guidance, migration review, runtime-probe generation, and evidence review. Acceptance probes were executed locally against the actual Dockerized FastAPI, PostgreSQL, and worker stack.
+
+## 2026-08-30 - Stage 7: Final Evaluation and Submission Packaging
+
+### Where AI helped
+
+AI was used to translate the published evaluator probes into deterministic PowerShell acceptance commands, review their runtime output, identify which final documentation fields were still missing, and draft the final evidence summary.
+
+### What I verified myself
+
+I executed every final evaluator probe locally against a newly rebuilt Docker stack and inspected both API responses and PostgreSQL state.
+
+Fresh-stack verification confirmed:
+
+- the project boots from an empty Docker volume
+- migrations reach the current Alembic head
+- Alembic reports no schema drift
+- the documented seed command works
+- health returns HTTP 200
+
+Published evaluator probes all passed:
+
+1. retrying one billable request produced one event and the exact original response
+2. the exact Free-token quota boundary was accepted and the next token returned 429 without persistence
+3. checkout alone did not alter plan state; a verified webhook upgraded Free to Pro and immediately changed quotas
+4. a forged webhook returned 400 with no mutation; replaying a valid event was deduplicated
+5. pinned cached-input and reasoning-token pricing produced the exact expected 2,000 micro-unit total
+
+### Corrections made during finalization
+
+The earlier `capstone.yaml` contained an unfinished test placeholder. The official brief states that the test command is optional, so the placeholder was removed instead of inventing a test command.
+
+The README was expanded with an explicit architecture diagram and an honest limitations section because both are required in the submission package.
+
+A full automated test suite was deliberately not added because the official brief marks it as optional/stretch work. Runtime evaluator probes were prioritized instead.
+
+No new product features or stretch goals were added during finalization.

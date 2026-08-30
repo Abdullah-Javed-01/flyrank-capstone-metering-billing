@@ -4,7 +4,7 @@ Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 6 — Durable background usage-audit job complete.
+Capstone core complete — final evaluator probes passed.
 
 ## Progress
 
@@ -15,6 +15,7 @@ Stage 6 — Durable background usage-audit job complete.
 - Stage 4 — Stripe-compatible checkout + webhooks: complete
 - Stage 5 — Cost calculation and monthly rollup: complete
 - Stage 6 — Durable background usage-audit job: complete
+- Stage 7 — Final evaluator probes and submission package: complete
 
 ## Goal
 
@@ -40,12 +41,64 @@ The intentionally small core contains:
 
 The detailed Stage 0 design is documented in `DESIGN.md`.
 
-## Current Limitations
+## Current Implementation
 
-Stage 6 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, Stripe-compatible subscription synchronization, integer-based monthly usage-cost rollups, and a durable background usage-audit worker with bounded retries and explicit terminal-failure alerts.
+The service provides tenant-scoped idempotent usage metering, monthly quota enforcement, Stripe-compatible subscription synchronization, integer-based monthly usage-cost rollups, and a durable background usage-audit worker with bounded retries and explicit terminal-failure alerts.
 
-Automated acceptance testing and final capstone packaging remain.
+All five published evaluator acceptance probes passed on a fresh Docker/PostgreSQL stack.
 
+
+## Architecture
+
+```text
+Client
+  |
+  v
+FastAPI API
+  |
+  +--> MeterService
+  |      +--> QuotaService
+  |      +--> PricingService
+  |      +--> PostgreSQL usage_events
+  |
+  +--> GET /usage
+  |      +--> monthly usage + cost aggregation
+  |
+  +--> BillingService
+  |      +--> Stripe-compatible mock/test checkout
+  |      +--> signed webhook verification
+  |      +--> webhook replay deduplication
+  |      +--> PostgreSQL subscriptions
+  |
+  +--> POST /jobs/usage-audit
+         |
+         v
+      PostgreSQL usage_audit_jobs
+         |
+         v
+   Separate Docker worker
+         |
+         +--> bounded retries
+         +--> usage audit
+         +--> explicit terminal ALERT logging
+```
+
+PostgreSQL is the source of truth. The background worker does not control request-path quota correctness.
+
+## Limitations
+
+This capstone intentionally does not implement:
+
+- live payment processing
+- invoicing
+- proration
+- overage billing
+- a frontend
+- a real AI-model call
+
+Stripe behavior is demonstrated through the approved mock/test-fixture path while preserving checkout, signed-webhook, replay-deduplication, and subscription-state semantics.
+
+AI token counts are simulated request inputs so pricing and metering can be demonstrated deterministically without calling an external model.
 
 ## Pricing
 
