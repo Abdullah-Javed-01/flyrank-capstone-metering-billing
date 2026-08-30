@@ -2,6 +2,7 @@
 
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.models import Plan, Subscription, Tenant
 
@@ -17,14 +18,18 @@ PRO_AI_TOKEN_LIMIT = 1_000_000
 
 
 def seed_plans(db):
+    settings = get_settings()
+
     plan_specs = {
         "free": {
             "api_call_limit": FREE_API_CALL_LIMIT,
             "ai_token_limit": FREE_AI_TOKEN_LIMIT,
+            "stripe_price_id": None,
         },
         "pro": {
             "api_call_limit": PRO_API_CALL_LIMIT,
             "ai_token_limit": PRO_AI_TOKEN_LIMIT,
+            "stripe_price_id": settings.stripe_pro_price_id,
         },
     }
 
@@ -38,12 +43,14 @@ def seed_plans(db):
                 code=code,
                 api_call_limit=values["api_call_limit"],
                 ai_token_limit=values["ai_token_limit"],
+                stripe_price_id=values["stripe_price_id"],
             )
             db.add(plan)
             db.flush()
         else:
             plan.api_call_limit = values["api_call_limit"]
             plan.ai_token_limit = values["ai_token_limit"]
+            plan.stripe_price_id = values["stripe_price_id"]
 
         plans[code] = plan
 

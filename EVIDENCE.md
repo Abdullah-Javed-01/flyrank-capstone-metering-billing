@@ -312,3 +312,147 @@ Quota checking and usage insertion are protected by a tenant row lock using Post
 After obtaining the tenant lock, the service re-checks the idempotency key before calculating quota. This prevents concurrent requests for the same tenant from both observing the same remaining quota and exceeding the plan boundary.
 
 The quota check and usage-event insert therefore occur within the same database transaction.
+
+## Stage 4 - Stripe-Compatible Checkout + Webhooks
+
+Status: complete.
+
+### Checkout flow
+
+`POST /billing/checkout` was tested with the seeded Free tenant:
+
+`11111111-1111-1111-1111-111111111111`
+
+The endpoint returned a Stripe-compatible mock Checkout Session with:
+
+- object: `checkout.session`
+- mode: `subscription`
+- provider mode: `mock`
+- target plan: `pro`
+- price ID: `price_flyrank_pro_mock`
+
+Creating the Checkout Session did not change the tenant's subscription.
+
+`GET /usage` remained:
+
+- plan: `free`
+- API-call limit: 1,000
+- AI-token limit: 100,000
+
+This proves billing state is not trusted from the client-side Checkout action.
+
+### Valid signed checkout webhook
+
+A `checkout.session.completed` fixture was serialized to exact UTF-8 bytes.
+
+The `Stripe-Signature` header was generated with HMAC-SHA256 over:
+
+`<unix_timestamp>.<raw_request_body>`
+
+using the configured mocked/test webhook secret.
+
+The webhook returned HTTP 200:
+
+`{"received":true,"event_id":"evt_stage4_checkout_001","event_type":"checkout.session.completed","duplicate":false,"ignored":false}`
+
+After processing, `GET /usage` reported:
+
+- plan: `pro`
+- subscription status: `active`
+- API-call limit: 10,000
+- AI-token limit: 1,000,000
+
+This proves the verified webhook upgraded Free to Pro and the Stage 3 quota service immediately consumed the new plan limits.
+
+### Duplicate webhook event proof
+
+The exact same signed webhook was replayed.
+
+The API returned HTTP 200 with:
+
+`"duplicate": true`
+
+PostgreSQL query for:
+
+`evt_stage4_checkout_001`
+
+reported exactly:
+
+`1`
+
+stored webhook-event row.
+
+This proves duplicate event IDs have no second side effect.
+
+### Forged-signature proof
+
+A new checkout event used a current timestamp but a deliberately incorrect HMAC signature.
+
+Result:
+
+`400 Bad Request`
+
+Response:
+
+`{"detail":"Stripe webhook signature verification failed."}`
+
+PostgreSQL count for the forged event ID:
+
+`0`
+
+The tenant remained on Pro with:
+
+- API-call limit: 10,000
+- AI-token limit: 1,000,000
+
+This proves signature verification occurs before database mutation.
+
+### Subscription updated proof
+
+A valid signed:
+
+`customer.subscription.updated`
+
+event returned HTTP 200 with:
+
+`"duplicate": false`
+
+PostgreSQL showed:
+
+- plan: `pro`
+- status: `active`
+- Stripe customer: `cus_stage4_001`
+- Stripe subscription: `sub_stage4_001`
+- current period start: `2026-08-01 00:00:00+00`
+- current period end: `2026-09-01 00:00:00+00`
+
+`GET /usage` continued to report the Pro limits.
+
+### Subscription deleted proof
+
+A valid signed:
+
+`customer.subscription.deleted`
+
+event returned HTTP 200 with:
+
+`"duplicate": false`
+
+PostgreSQL then showed:
+
+- plan: `free`
+- status: `canceled`
+- Stripe customer: `cus_stage4_001`
+- Stripe subscription: `sub_stage4_001`
+
+The webhook-event table contained one row for each required event:
+
+- `checkout.session.completed`
+- `customer.subscription.updated`
+- `customer.subscription.deleted`
+
+### Payment-provider scope
+
+No live payment was executed.
+
+The project uses the FlyRank-approved mocked/test-fixture path while preserving Stripe-style Checkout, raw-body HMAC verification, event replay deduplication, and subscription synchronization.

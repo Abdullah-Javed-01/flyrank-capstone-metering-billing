@@ -4,7 +4,7 @@ Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 3 — Quota enforcement complete.
+Stage 4 — Stripe-compatible checkout + webhooks complete.
 
 ## Progress
 
@@ -12,7 +12,7 @@ Stage 3 — Quota enforcement complete.
 - Stage 1 — Application + PostgreSQL foundation: complete
 - Stage 2 — Idempotent usage metering: complete
 - Stage 3 — Quota enforcement: complete
-- Stage 4 — Stripe-compatible checkout + webhooks: next
+- Stage 4 — Stripe-compatible checkout + webhooks: complete
 
 ## Goal
 
@@ -40,9 +40,9 @@ The detailed Stage 0 design is documented in `DESIGN.md`.
 
 ## Current Limitations
 
-Stage 3 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, and tenant usage summaries.
+Stage 4 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, tenant usage summaries, and a Stripe-compatible mocked/test checkout and signed-webhook subscription flow.
 
-Pricing, background jobs, and the Stripe-compatible subscription flow are implemented in later stages.
+Pricing and background-job work remain for later stages.
 
 
 ## Local Run

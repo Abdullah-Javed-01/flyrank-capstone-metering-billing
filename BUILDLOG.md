@@ -98,3 +98,42 @@ Completed:
 Runtime verification was executed against the real Docker/PostgreSQL stack.
 
 AI assistance was used for implementation planning, code review, command generation, and verification guidance.
+
+## 2026-08-30 - Stage 4: Stripe-Compatible Checkout + Webhooks
+
+Implemented the FlyRank-approved mocked/test Stripe-compatible subscription flow.
+
+Completed:
+
+- `POST /billing/checkout`
+- deterministic mock Stripe-compatible Pro price configuration
+- checkout sessions do not directly modify subscription state
+- `POST /webhooks/stripe`
+- Stripe-style `Stripe-Signature` HMAC-SHA256 verification
+- webhook timestamp tolerance checking
+- `checkout.session.completed`
+- `customer.subscription.updated`
+- `customer.subscription.deleted`
+- subscription customer/subscription ID synchronization
+- subscription period synchronization
+- Free-to-Pro upgrade driven only by a verified webhook
+- webhook event replay protection using the existing `stripe_webhook_events` table
+- database-backed duplicate event detection
+- transactional webhook state updates
+- forged signatures rejected before database mutation
+
+Acceptance verification proved:
+
+- valid signed checkout webhook upgraded the seeded Free tenant to Pro
+- `GET /usage` immediately reflected Pro limits of 10,000 API calls and 1,000,000 AI tokens
+- replaying the same webhook event ID returned `duplicate=true`
+- PostgreSQL contained exactly one row for the replayed event ID
+- a current-timestamp forged HMAC returned HTTP 400
+- the forged event created zero webhook rows and made no subscription change
+- `customer.subscription.updated` preserved the Pro plan and synchronized customer, subscription, and UTC period fields
+- `customer.subscription.deleted` synchronized the subscription to Free / canceled
+- all three required webhook event types were persisted exactly once
+
+The mocked/test flow is intentional because live Stripe access is unavailable for this project and the approved fixture path preserves the required checkout, signature-verification, replay-deduplication, and subscription-sync semantics.
+
+AI assistance was used for implementation planning, code review, fixture generation, command generation, and verification guidance. All acceptance probes were executed locally against the real FastAPI/PostgreSQL Docker stack.
