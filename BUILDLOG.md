@@ -75,3 +75,26 @@ Completed:
 Runtime verification proved that identical retries return identical responses and create exactly one database row. Conflicting retries return 409 without changing the stored usage event. The same key can safely be used by separate tenants.
 
 AI assistance was used for implementation planning, code review, command generation, and verification guidance. All runtime probes were executed locally against the real Docker/PostgreSQL stack.
+## 2026-08-30 - Stage 3: Monthly Quota Enforcement
+
+Implemented tenant plan lookup, current-month usage aggregation, quota enforcement, and `GET /usage`.
+
+Completed:
+
+- UTC calendar-month usage windows
+- active subscription and plan lookup
+- API call monthly quota enforcement
+- AI token monthly quota enforcement
+- exact-limit requests are allowed
+- requests beyond the limit return HTTP 429
+- rejected requests create no usage events
+- `GET /usage` reports plan, usage, limits, and remaining quota
+- PostgreSQL tenant row locking with `FOR UPDATE`
+- idempotency re-check after acquiring the tenant lock
+- quota check and usage insertion in the same transaction
+- Free API call boundary verified at 1,000/month
+- Free AI token boundary verified at 100,000/month
+
+Runtime verification was executed against the real Docker/PostgreSQL stack.
+
+AI assistance was used for implementation planning, code review, command generation, and verification guidance.

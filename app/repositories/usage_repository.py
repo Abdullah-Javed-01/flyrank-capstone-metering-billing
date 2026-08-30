@@ -1,6 +1,7 @@
 ﻿import uuid
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import UsageEvent
@@ -24,3 +25,33 @@ def add_usage_event(
     event: UsageEvent,
 ) -> None:
     db.add(event)
+
+
+def get_monthly_usage(
+    db: Session,
+    tenant_id: uuid.UUID,
+    period_start: datetime,
+    period_end: datetime,
+) -> dict[str, int]:
+    statement = (
+        select(
+            UsageEvent.usage_type,
+            func.coalesce(func.sum(UsageEvent.quantity), 0),
+        )
+        .where(
+            UsageEvent.tenant_id == tenant_id,
+            UsageEvent.created_at >= period_start,
+            UsageEvent.created_at < period_end,
+        )
+        .group_by(UsageEvent.usage_type)
+    )
+
+    totals = {
+        "api_call": 0,
+        "ai_tokens": 0,
+    }
+
+    for usage_type, quantity in db.execute(statement):
+        totals[usage_type] = int(quantity)
+
+    return totals

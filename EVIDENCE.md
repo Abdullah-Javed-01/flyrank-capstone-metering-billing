@@ -225,3 +225,90 @@ PostgreSQL has a unique constraint on:
 `(tenant_id, idempotency_key)`
 
 The metering service also handles an `IntegrityError` from concurrent duplicate inserts by rolling back, loading the already-created event, validating its request fingerprint, and returning its stored response.
+## Stage 3 - Monthly Quota Enforcement
+
+Status: complete.
+
+### Usage summary
+
+`GET /usage` returns the tenant's:
+
+- active plan
+- subscription status
+- UTC monthly period
+- API call usage and limit
+- AI token usage and limit
+- remaining quota for both usage types
+
+For the seeded Free tenant the limits are:
+
+- API calls: 1,000/month
+- AI tokens: 100,000/month
+
+Quota periods use UTC calendar months.
+
+### API call boundary proof
+
+The Free tenant was prepared with 999 API calls in the current UTC month.
+
+`GET /usage` reported:
+
+- used: 999
+- limit: 1000
+- remaining: 1
+
+The next `POST /generate` succeeded with HTTP 200.
+
+After that request:
+
+- used: 1000
+- limit: 1000
+- remaining: 0
+
+A further API-call request returned:
+
+`429 Too Many Requests`
+
+Response:
+
+`{"detail":"Monthly api_call quota exceeded: 1000/1000 used; requested 1."}`
+
+The database remained at exactly 1,000 API calls and no usage event was created for the rejected request.
+
+This proves the exact quota boundary succeeds and only the request beyond the limit is blocked.
+
+### AI token boundary proof
+
+The Free tenant was prepared with 99,999 AI tokens in the current UTC month.
+
+`GET /usage` reported:
+
+- used: 99999
+- limit: 100000
+- remaining: 1
+
+A one-token `POST /generate` request succeeded with HTTP 200.
+
+After that request:
+
+- used: 100000
+- limit: 100000
+- remaining: 0
+
+A further one-token request returned:
+
+`429 Too Many Requests`
+
+Response:
+
+`{"detail":"Monthly ai_tokens quota exceeded: 100000/100000 used; requested 1."}`
+
+PostgreSQL remained at exactly 100,000 AI tokens and the rejected idempotency key had zero rows.
+
+### Concurrency safety
+
+Quota checking and usage insertion are protected by a tenant row lock using PostgreSQL `FOR UPDATE`.
+
+After obtaining the tenant lock, the service re-checks the idempotency key before calculating quota. This prevents concurrent requests for the same tenant from both observing the same remaining quota and exceeding the plan boundary.
+
+The quota check and usage-event insert therefore occur within the same database transaction.

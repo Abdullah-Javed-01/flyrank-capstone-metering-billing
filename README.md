@@ -4,14 +4,15 @@ Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 2 — Idempotent usage metering complete.
+Stage 3 — Quota enforcement complete.
 
 ## Progress
 
 - Stage 0 — Design and repository setup: complete
 - Stage 1 — Application + PostgreSQL foundation: complete
 - Stage 2 — Idempotent usage metering: complete
-- Stage 3 — Quota enforcement: next
+- Stage 3 — Quota enforcement: complete
+- Stage 4 — Stripe-compatible checkout + webhooks: next
 
 ## Goal
 
@@ -39,9 +40,9 @@ The detailed Stage 0 design is documented in `DESIGN.md`.
 
 ## Current Limitations
 
-Stage 2 provides the FastAPI/PostgreSQL foundation plus tenant-scoped idempotent usage metering for API calls and AI tokens.
+Stage 3 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, and tenant usage summaries.
 
-Quota enforcement, pricing, background jobs, and the Stripe-compatible subscription flow are implemented in later stages.
+Pricing, background jobs, and the Stripe-compatible subscription flow are implemented in later stages.
 
 
 ## Local Run

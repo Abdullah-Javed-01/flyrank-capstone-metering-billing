@@ -7,12 +7,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import UsageEvent
-from app.repositories.tenant_repository import get_tenant
+from app.repositories.tenant_repository import get_tenant_for_update
 from app.repositories.usage_repository import (
     add_usage_event,
     get_by_idempotency_key,
 )
 from app.schemas.metering import GenerateRequest
+from app.services.quota_service import enforce_quota
 
 
 class TenantNotFoundError(Exception):
@@ -67,13 +68,41 @@ def meter_generate_request(
             request_fingerprint,
         )
 
-    if get_tenant(db, tenant_id) is None:
+    tenant = get_tenant_for_update(
+        db,
+        tenant_id,
+    )
+
+    if tenant is None:
         raise TenantNotFoundError(
             f"Tenant {tenant_id} was not found."
         )
 
-    event_id = uuid.uuid4()
+    # Re-check after acquiring the tenant lock.
+    # A concurrent request may have created the event
+    # while this request was waiting for the lock.
+    existing_event = get_by_idempotency_key(
+        db,
+        tenant_id,
+        idempotency_key,
+    )
+
+    if existing_event is not None:
+        return resolve_existing_event(
+            existing_event,
+            request_fingerprint,
+        )
+
     quantity = request.metered_quantity
+
+    enforce_quota(
+        db=db,
+        tenant_id=tenant_id,
+        usage_type=request.usage_type,
+        requested_quantity=quantity,
+    )
+
+    event_id = uuid.uuid4()
 
     response = {
         "event_id": str(event_id),

@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -6,6 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.metering import GenerateRequest, GenerateResponse
+from app.services.quota_service import (
+    QuotaExceededError,
+    SubscriptionUnavailableError,
+)
 from app.services.meter_service import (
     IdempotencyConflictError,
     TenantNotFoundError,
@@ -64,6 +68,16 @@ def generate(
     except TenantNotFoundError as exc:
         raise HTTPException(
             status_code=404,
+            detail=str(exc),
+        ) from exc
+    except QuotaExceededError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+        ) from exc
+    except SubscriptionUnavailableError as exc:
+        raise HTTPException(
+            status_code=402,
             detail=str(exc),
         ) from exc
     except IdempotencyConflictError as exc:
