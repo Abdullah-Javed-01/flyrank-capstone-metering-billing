@@ -1,4 +1,4 @@
-services:
+﻿services:
   db:
     image: postgres:17
     environment:
@@ -28,6 +28,9 @@ services:
       PRICING_INPUT_TOKEN_MICRO_UNITS: ${PRICING_INPUT_TOKEN_MICRO_UNITS:-2}
       PRICING_CACHED_INPUT_TOKEN_MICRO_UNITS: ${PRICING_CACHED_INPUT_TOKEN_MICRO_UNITS:-1}
       PRICING_OUTPUT_TOKEN_MICRO_UNITS: ${PRICING_OUTPUT_TOKEN_MICRO_UNITS:-8}
+      USAGE_AUDIT_POLL_SECONDS: ${USAGE_AUDIT_POLL_SECONDS:-1}
+      USAGE_AUDIT_WORK_SECONDS: ${USAGE_AUDIT_WORK_SECONDS:-2}
+      USAGE_AUDIT_MAX_ATTEMPTS: ${USAGE_AUDIT_MAX_ATTEMPTS:-3}
     command:
       - sh
       - -c
@@ -36,6 +39,33 @@ services:
       - "8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+  worker:
+    build:
+      context: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:change_me_local_only@db:5432/metering_billing
+      ENVIRONMENT: development
+      USAGE_AUDIT_POLL_SECONDS: ${USAGE_AUDIT_POLL_SECONDS:-1}
+      USAGE_AUDIT_WORK_SECONDS: ${USAGE_AUDIT_WORK_SECONDS:-2}
+      USAGE_AUDIT_MAX_ATTEMPTS: ${USAGE_AUDIT_MAX_ATTEMPTS:-3}
+    command:
+      - python
+      - -m
+      - app.jobs.usage_audit_worker
+    depends_on:
+      api:
         condition: service_healthy
 
 volumes:

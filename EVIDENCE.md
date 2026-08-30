@@ -576,3 +576,118 @@ After the replay PostgreSQL still reported:
 `cost_micro_units = 2000`
 
 Therefore retry-safe metering also prevents duplicate billing.
+
+## Stage 6 - Durable Background Usage Audit
+
+Status: complete.
+
+### Architecture
+
+The background-job system uses PostgreSQL as the durable queue and a separate Docker `worker` service.
+
+The API request path only persists a pending job. The worker independently claims and processes jobs.
+
+Quota enforcement continues to use the original `usage_events` source of truth and does not depend on the background audit.
+
+### Successful asynchronous execution
+
+A usage-audit job was submitted for the seeded Free tenant.
+
+Observed enqueue behavior:
+
+- request duration: 55 ms
+- initial status: `pending`
+- initial attempts: `0`
+- maximum attempts: `3`
+
+The configured slow audit work takes approximately two seconds, so the 55 ms enqueue proves the request did not wait for the slow processing.
+
+The worker later completed the job with:
+
+- status: `done`
+- attempts: `1`
+- finished timestamp populated
+- result populated
+
+The audit result contained:
+
+- plan: `free`
+- API calls: `1`
+- AI tokens: `400`
+- cost micro-units: `2000`
+- UTC period boundaries
+
+Worker logs recorded:
+
+`usage_audit_started ... attempt=1/3`
+
+followed later by:
+
+`usage_audit_completed ... attempt=1 cost_micro_units=2000`
+
+Direct PostgreSQL proof:
+
+`done|1|3|2000|t`
+
+This proves successful work occurred outside the HTTP request path and was persisted durably.
+
+### Bounded retry and failure alert proof
+
+A second job was submitted with development-only deterministic failure simulation enabled.
+
+Observed enqueue behavior:
+
+- request duration: 52 ms
+- initial status: `pending`
+- initial attempts: `0`
+- maximum attempts: `3`
+
+Worker execution sequence:
+
+`attempt=1/3`
+
+followed by:
+
+`usage_audit_retry_scheduled ... attempt=1/3`
+
+Then:
+
+`attempt=2/3`
+
+followed by:
+
+`usage_audit_retry_scheduled ... attempt=2/3`
+
+Finally:
+
+`attempt=3/3`
+
+followed by:
+
+`ALERT usage_audit_failed ... attempts=3`
+
+The final API state reported:
+
+- status: `failed`
+- attempts: `3`
+- max attempts: `3`
+- simulated failure: `true`
+- finished timestamp populated
+- last error: `Simulated usage-audit failure for retry proof.`
+
+Direct PostgreSQL proof:
+
+`failed|3|3|t|Simulated usage-audit failure for retry proof.|t`
+
+Therefore retries are bounded and an exhausted job emits an explicit failure alert.
+
+### Regression proof
+
+After the deliberately failed background job:
+
+- `GET /health` returned HTTP 200
+- current usage remained 1 API call
+- current AI-token usage remained 400
+- current monthly cost remained 2,000 micro-units
+
+The background job therefore does not mutate or replace the authoritative usage-metering state.

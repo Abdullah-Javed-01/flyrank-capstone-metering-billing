@@ -177,3 +177,55 @@ The exact total was 2,000 micro-units. PostgreSQL and `GET /usage` independently
 Replaying the reasoning-token request with the same idempotency key returned the original event and left both the event count and monthly cost unchanged.
 
 AI assistance was used for implementation planning, code review, deterministic pricing selection, command generation, and verification guidance. Runtime acceptance probes were executed locally against the real FastAPI/PostgreSQL Docker stack.
+
+## 2026-08-30 - Stage 6: Durable Background Usage Audit
+
+Implemented the required background-job pattern using PostgreSQL as a durable queue and a separate Docker worker process.
+
+Completed:
+
+- persistent `usage_audit_jobs` table and Alembic migration
+- tenant-scoped enqueue and status endpoints
+- separate `worker` Docker service
+- PostgreSQL `FOR UPDATE SKIP LOCKED` job claiming
+- slow usage-audit processing outside the HTTP request path
+- maximum of 3 attempts
+- bounded exponential retry delays
+- persistent success and failure state
+- explicit terminal `ALERT usage_audit_failed` logging
+- development-only deterministic failure simulation
+- quota and billing source-of-truth behavior left unchanged
+
+Successful runtime proof:
+
+- enqueue returned in 55 ms
+- initial state was `pending`, attempts `0`
+- worker processed the audit independently
+- final status was `done`
+- attempts were `1`
+- persisted audit result reported 1 API call, 400 AI tokens, and 2,000 cost micro-units
+- worker log recorded `usage_audit_started` and `usage_audit_completed`
+
+Bounded failure proof:
+
+- enqueue returned in 52 ms
+- initial state was `pending`, attempts `0`, max attempts `3`
+- attempt 1 failed and scheduled a retry
+- attempt 2 failed and scheduled a retry
+- attempt 3 failed terminally
+- final state was `failed`
+- persisted attempts remained exactly `3`
+- final error was `Simulated usage-audit failure for retry proof.`
+- worker emitted `ALERT usage_audit_failed`
+
+Direct PostgreSQL proof:
+
+`failed|3|3|t|Simulated usage-audit failure for retry proof.|t`
+
+Successful PostgreSQL proof:
+
+`done|1|3|2000|t`
+
+Normal `/health` and `/usage` behavior remained correct after the failing background job.
+
+AI assistance was used for architecture planning, implementation guidance, migration review, runtime-probe generation, and evidence review. Acceptance probes were executed locally against the actual Dockerized FastAPI, PostgreSQL, and worker stack.

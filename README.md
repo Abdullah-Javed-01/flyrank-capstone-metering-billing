@@ -4,7 +4,7 @@ Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 5 — Cost calculation and monthly rollup complete.
+Stage 6 — Durable background usage-audit job complete.
 
 ## Progress
 
@@ -14,6 +14,7 @@ Stage 5 — Cost calculation and monthly rollup complete.
 - Stage 3 — Quota enforcement: complete
 - Stage 4 — Stripe-compatible checkout + webhooks: complete
 - Stage 5 — Cost calculation and monthly rollup: complete
+- Stage 6 — Durable background usage-audit job: complete
 
 ## Goal
 
@@ -41,9 +42,9 @@ The detailed Stage 0 design is documented in `DESIGN.md`.
 
 ## Current Limitations
 
-Stage 5 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, Stripe-compatible subscription synchronization, and integer-based monthly usage-cost rollups.
+Stage 6 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, Stripe-compatible subscription synchronization, integer-based monthly usage-cost rollups, and a durable background usage-audit worker with bounded retries and explicit terminal-failure alerts.
 
-Background-job and final capstone work remain for later stages.
+Automated acceptance testing and final capstone packaging remain.
 
 
 ## Pricing
@@ -63,6 +64,31 @@ Pinned demo pricing:
 Reasoning tokens intentionally use the output-token rate. Cached input is intentionally cheaper than fresh input.
 
 `GET /usage` returns the current UTC month's aggregate `cost_micro_units`.
+
+## Background Usage Audit
+
+The API and background worker run as separate Docker services.
+
+`POST /jobs/usage-audit`
+
+- creates a durable PostgreSQL job
+- returns without waiting for the slow audit
+- supports a development-only failure simulation for retry evidence
+
+`GET /jobs/usage-audit/{job_id}`
+
+- returns the tenant-scoped job status and result
+
+The worker claims jobs with PostgreSQL row locking, performs the slow audit independently of the request path, and persists job state.
+
+Retry policy:
+
+- maximum attempts: 3
+- retries use bounded exponential backoff
+- exhausted failures become `failed`
+- terminal failures emit an explicit `ALERT usage_audit_failed` log
+
+The usage-audit worker does not control quota correctness. Source `usage_events` remain the billing and quota source of truth.
 
 ## Local Run
 

@@ -1,4 +1,4 @@
-﻿from functools import lru_cache
+from functools import lru_cache
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,6 +37,20 @@ class Settings(BaseSettings):
     pricing_output_token_micro_units: int = Field(
         default=8,
         ge=0,
+    )
+
+    usage_audit_poll_seconds: float = Field(
+        default=1.0,
+        gt=0,
+    )
+    usage_audit_work_seconds: float = Field(
+        default=2.0,
+        ge=0,
+    )
+    usage_audit_max_attempts: int = Field(
+        default=3,
+        ge=1,
+        le=10,
     )
 
     @model_validator(mode="after")
