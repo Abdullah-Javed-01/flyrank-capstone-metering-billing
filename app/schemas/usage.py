@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -18,3 +18,4 @@ class UsageSummaryResponse(BaseModel):
     usage: UsageAmounts
     limits: UsageAmounts
     remaining: UsageAmounts
+    cost_micro_units: int

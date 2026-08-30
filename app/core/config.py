@@ -1,5 +1,6 @@
 ﻿from functools import lru_cache
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,36 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = "replace_with_test_or_fixture_secret"
     stripe_pro_price_id: str = "price_flyrank_pro_mock"
     stripe_webhook_tolerance_seconds: int = 300
+
+    pricing_api_call_micro_units: int = Field(
+        default=100,
+        ge=0,
+    )
+    pricing_input_token_micro_units: int = Field(
+        default=2,
+        ge=0,
+    )
+    pricing_cached_input_token_micro_units: int = Field(
+        default=1,
+        ge=0,
+    )
+    pricing_output_token_micro_units: int = Field(
+        default=8,
+        ge=0,
+    )
+
+    @model_validator(mode="after")
+    def validate_pricing(self):
+        if (
+            self.pricing_cached_input_token_micro_units
+            >= self.pricing_input_token_micro_units
+        ):
+            raise ValueError(
+                "Cached input token pricing must be cheaper "
+                "than fresh input token pricing."
+            )
+
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",

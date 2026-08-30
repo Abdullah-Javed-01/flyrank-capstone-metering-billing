@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -53,5 +53,20 @@ def get_monthly_usage(
 
     for usage_type, quantity in db.execute(statement):
         totals[usage_type] = int(quantity)
+
+    cost_statement = select(
+        func.coalesce(
+            func.sum(UsageEvent.cost_micro_units),
+            0,
+        )
+    ).where(
+        UsageEvent.tenant_id == tenant_id,
+        UsageEvent.created_at >= period_start,
+        UsageEvent.created_at < period_end,
+    )
+
+    totals["cost_micro_units"] = int(
+        db.scalar(cost_statement) or 0
+    )
 
     return totals

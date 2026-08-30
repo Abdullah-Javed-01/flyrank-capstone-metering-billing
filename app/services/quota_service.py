@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
@@ -104,6 +104,7 @@ def get_usage_summary(
                 0,
             ),
         },
+        "cost_micro_units": totals["cost_micro_units"],
     }
 
 

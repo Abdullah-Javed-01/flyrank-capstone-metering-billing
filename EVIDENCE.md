@@ -456,3 +456,123 @@ The webhook-event table contained one row for each required event:
 No live payment was executed.
 
 The project uses the FlyRank-approved mocked/test-fixture path while preserving Stripe-style Checkout, raw-body HMAC verification, event replay deduplication, and subscription synchronization.
+
+## Stage 5 - Cost Calculation and Monthly Rollup
+
+Status: complete.
+
+### Pricing configuration
+
+Costs use integer micro-units rather than floating-point money.
+
+Pinned demo rates:
+
+- API call: 100 micro-units per call
+- fresh input token: 2 micro-units per token
+- cached input token: 1 micro-unit per token
+- output token: 8 micro-units per token
+- reasoning token: 8 micro-units per token
+
+Reasoning tokens use the output-token rate directly.
+
+Cached input is cheaper than fresh input.
+
+### Independent line-item pricing proof
+
+The seeded Free tenant was reset to zero current-month usage.
+
+Five separate events were generated.
+
+PostgreSQL recorded:
+
+`stage5-api-001`
+
+- usage type: `api_call`
+- quantity: 1
+- cost: 100 micro-units
+
+`stage5-input-001`
+
+- fresh input tokens: 100
+- cost: 200 micro-units
+
+Calculation:
+
+`100 * 2 = 200`
+
+`stage5-cached-001`
+
+- cached input tokens: 100
+- cost: 100 micro-units
+
+Calculation:
+
+`100 * 1 = 100`
+
+This proves cached input is cheaper than fresh input.
+
+`stage5-output-001`
+
+- output tokens: 100
+- cost: 800 micro-units
+
+Calculation:
+
+`100 * 8 = 800`
+
+`stage5-reasoning-001`
+
+- reasoning tokens: 100
+- cost: 800 micro-units
+
+Calculation:
+
+`100 * 8 = 800`
+
+The reasoning-token result exactly matches the output-token rate.
+
+### Exact monthly rollup proof
+
+The five persisted events produced:
+
+- events: 5
+- API calls: 1
+- AI tokens: 400
+- summed quantities: 401
+
+Exact cost:
+
+`100 + 200 + 100 + 800 + 800 = 2000 micro-units`
+
+PostgreSQL returned:
+
+`total_cost_micro_units = 2000`
+
+`GET /usage` independently returned:
+
+- API calls used: 1
+- AI tokens used: 400
+- API calls remaining: 999
+- AI tokens remaining: 99,600
+- `cost_micro_units`: 2,000
+
+This proves the monthly API rollup matches the persisted event costs exactly.
+
+### Idempotent billing proof
+
+The reasoning-token request was replayed with the same tenant, request body, and idempotency key:
+
+`stage5-reasoning-001`
+
+The API returned the original event ID.
+
+After the replay PostgreSQL still reported:
+
+- events: 5
+- total cost: 2,000 micro-units
+
+`GET /usage` also remained at:
+
+`cost_micro_units = 2000`
+
+Therefore retry-safe metering also prevents duplicate billing.

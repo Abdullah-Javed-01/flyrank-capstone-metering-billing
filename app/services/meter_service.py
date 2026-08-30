@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import json
 import uuid
 from typing import Any
@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import UsageEvent
 from app.repositories.tenant_repository import get_tenant_for_update
 from app.repositories.usage_repository import (
@@ -13,6 +14,7 @@ from app.repositories.usage_repository import (
     get_by_idempotency_key,
 )
 from app.schemas.metering import GenerateRequest
+from app.services.pricing_service import calculate_cost_micro_units
 from app.services.quota_service import enforce_quota
 
 
@@ -102,6 +104,11 @@ def meter_generate_request(
         requested_quantity=quantity,
     )
 
+    cost_micro_units = calculate_cost_micro_units(
+        request=request,
+        settings=get_settings(),
+    )
+
     event_id = uuid.uuid4()
 
     response = {
@@ -121,7 +128,7 @@ def meter_generate_request(
         cached_input_tokens=request.cached_input_tokens,
         output_tokens=request.output_tokens,
         reasoning_tokens=request.reasoning_tokens,
-        cost_micro_units=0,
+        cost_micro_units=cost_micro_units,
         idempotency_key=idempotency_key,
         request_fingerprint=request_fingerprint,
         response_json=response,

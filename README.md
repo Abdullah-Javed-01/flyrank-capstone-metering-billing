@@ -4,7 +4,7 @@ Backend AI Engineering capstone for the FlyRank Internship.
 
 ## Status
 
-Stage 4 — Stripe-compatible checkout + webhooks complete.
+Stage 5 — Cost calculation and monthly rollup complete.
 
 ## Progress
 
@@ -13,6 +13,7 @@ Stage 4 — Stripe-compatible checkout + webhooks complete.
 - Stage 2 — Idempotent usage metering: complete
 - Stage 3 — Quota enforcement: complete
 - Stage 4 — Stripe-compatible checkout + webhooks: complete
+- Stage 5 — Cost calculation and monthly rollup: complete
 
 ## Goal
 
@@ -40,10 +41,28 @@ The detailed Stage 0 design is documented in `DESIGN.md`.
 
 ## Current Limitations
 
-Stage 4 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, tenant usage summaries, and a Stripe-compatible mocked/test checkout and signed-webhook subscription flow.
+Stage 5 provides the FastAPI/PostgreSQL foundation, tenant-scoped idempotent usage metering, monthly quota enforcement, Stripe-compatible subscription synchronization, and integer-based monthly usage-cost rollups.
 
-Pricing and background-job work remain for later stages.
+Background-job and final capstone work remain for later stages.
 
+
+## Pricing
+
+Costs are stored as integer micro-units; floating-point money is not used.
+
+Pinned demo pricing:
+
+| Usage | Cost |
+| --- | ---: |
+| API call | 100 micro-units / call |
+| Fresh input token | 2 micro-units / token |
+| Cached input token | 1 micro-unit / token |
+| Output token | 8 micro-units / token |
+| Reasoning token | 8 micro-units / token |
+
+Reasoning tokens intentionally use the output-token rate. Cached input is intentionally cheaper than fresh input.
+
+`GET /usage` returns the current UTC month's aggregate `cost_micro_units`.
 
 ## Local Run
 
